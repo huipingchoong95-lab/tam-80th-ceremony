@@ -2,363 +2,227 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TAM Penang 80th Anniversary — Admin Control Panel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control panel — TAM Penang 80th anniversary</title>
+<link rel="stylesheet" href="/theme.css">
 <style>
-  * { box-sizing: border-box; }
-  html, body { 
-    margin: 0; padding: 0; min-height: 100%; 
-    background: #040914; overflow-y: auto; 
-    font-family: sans-serif; color: #e0f2fe; 
-  }
-  canvas { position: fixed; top: 0; left: 0; pointer-events: none; z-index: 1; }
+  main { max-width: 44rem; margin: 0 auto; padding: clamp(1.5rem, 5vw, 3rem) 1.25rem 4rem; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 2.5rem; flex-wrap: wrap; }
+  section { margin-bottom: 3rem; }
+  section > h2 { margin-bottom: 1rem; }
+  #login form { max-width: 20rem; margin-top: 1.5rem; }
+  #login .btn { width: 100%; margin-top: 1rem; }
+  #login-msg { min-height: 1.5rem; margin-top: .75rem; color: var(--alert); }
 
-  .back-nav {
-    position: absolute; top: 20px; left: 20px; z-index: 20;
-    text-decoration: none; color: #00ffcc; font-size: 13px; font-weight: 700;
-    background: rgba(10, 20, 35, 0.7); backdrop-filter: blur(12px);
-    padding: 8px 16px; border-radius: 20px; border: 1px solid rgba(0, 255, 204, 0.3);
-    transition: 0.2s; box-shadow: 0 4px 16px rgba(0, 255, 204, 0.1);
-  }
-  .back-nav:hover { background: rgba(0, 255, 204, 0.2); color: #fff; }
+  ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; border-top: 1px solid var(--rule); }
+  ol.steps > li { counter-increment: step; display: grid; grid-template-columns: 2.25rem 1fr; gap: .25rem 1rem; padding: 1.25rem 0; border-bottom: 1px solid var(--rule); }
+  ol.steps > li::before { content: counter(step); font: 700 1.6rem/1 var(--serif); color: var(--gold); }
+  ol.steps p { margin: .25rem 0 .9rem; }
+  .row { display: flex; gap: .6rem; flex-wrap: wrap; }
+  .row input { flex: 1 1 14rem; width: auto; }
+  #status { min-height: 1.5rem; margin-top: 1rem; color: var(--muted); }
 
-  .container {
-    position: relative; z-index: 10;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    min-height: 100vh; padding: 40px 16px; text-align: center;
-  }
-
-  #login-card {
-    background: rgba(10, 20, 35, 0.85); backdrop-filter: blur(16px);
-    border: 1px solid rgba(0, 255, 204, 0.35); padding: 36px 28px; border-radius: 20px;
-    width: 100%; max-width: 400px; box-shadow: 0 8px 32px rgba(0, 255, 204, 0.15);
-  }
-
-  #dashboard {
-    display: none; width: 100%; max-width: 900px; text-align: left;
-  }
-
-  h1 { color: #00ffcc; font-size: 22px; margin-top: 0; margin-bottom: 8px; letter-spacing: 0.5px; text-shadow: 0 0 10px rgba(0,255,204,0.4); }
-  p.subtitle { color: #94a3b8; font-size: 13px; margin-bottom: 24px; }
-
-  .input-group { margin-bottom: 16px; text-align: left; }
-  label { display: block; font-size: 12px; font-weight: 700; color: #38bdf8; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
-  
-  input {
-    width: 100%; padding: 12px 14px; border-radius: 10px;
-    background: #020617; border: 1px solid rgba(0, 255, 204, 0.4);
-    color: #fff; font-size: 14px; font-weight: 600; outline: none; transition: 0.2s;
-  }
-  input:focus { border-color: #00ffcc; box-shadow: 0 0 10px rgba(0, 255, 204, 0.3); }
-
-  button {
-    width: 100%; padding: 12px 14px; border-radius: 10px; border: none;
-    background: #00ffcc; color: #040914; font-size: 14px; font-weight: 800;
-    cursor: pointer; transition: 0.2s; margin-top: 6px; letter-spacing: 0.5px;
-    box-shadow: 0 4px 16px rgba(0, 255, 204, 0.25);
-  }
-  button:hover { background: #38bdf8; box-shadow: 0 4px 20px rgba(56, 189, 248, 0.4); }
-  button:disabled { background: #334155; color: #64748b; cursor: not-allowed; box-shadow: none; }
-  
-  .secondary-btn {
-    background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4);
-    box-shadow: none;
-  }
-  .secondary-btn:hover { background: rgba(56, 189, 248, 0.3); color: #fff; }
-
-  .gold-btn {
-    background: #f2c14e; color: #040914; box-shadow: 0 4px 16px rgba(242, 193, 78, 0.3);
-  }
-  .gold-btn:hover { background: #fbbf24; box-shadow: 0 4px 20px rgba(251, 191, 36, 0.5); }
-
-  .danger-btn { background: #f43f5e; color: #fff; box-shadow: 0 4px 16px rgba(244, 63, 94, 0.3); }
-  .danger-btn:hover { background: #e11d48; box-shadow: 0 4px 20px rgba(225, 29, 72, 0.5); }
-
-  .card-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; width: 100%; margin-bottom: 24px;
-  }
-  .panel-card {
-    background: rgba(10, 20, 35, 0.8); backdrop-filter: blur(12px);
-    border: 1px solid rgba(0, 255, 204, 0.3); padding: 22px; border-radius: 16px;
-    box-shadow: 0 8px 32px rgba(0, 255, 204, 0.1);
-  }
-  .panel-card h3 { color: #00ffcc; margin-top: 0; font-size: 16px; margin-bottom: 12px; }
-
-  #error-msg { color: #f43f5e; font-size: 12px; font-weight: 600; margin-top: 10px; min-height: 16px; }
-
-  .table-container {
-    background: rgba(10, 20, 35, 0.8); backdrop-filter: blur(12px);
-    border: 1px solid rgba(0, 255, 204, 0.3); border-radius: 16px; padding: 20px;
-    width: 100%; max-height: 320px; overflow-y: auto;
-  }
-  table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
-  th { color: #38bdf8; padding-bottom: 10px; border-bottom: 1px solid rgba(0,255,204,0.2); }
-  td { padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
-  .action-btn { padding: 6px 12px; font-size: 11px; border-radius: 6px; width: auto; margin-right: 6px; }
-
-  .watermark {
-    margin-top: 30px; font-size: 11px; color: rgba(0, 255, 204, 0.45);
-    font-weight: 500; letter-spacing: 0.5px;
-  }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 600; color: var(--muted); padding: 0 0 .5rem; border-bottom: 1px solid var(--rule); }
+  td { padding: .35rem 0; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+  td.act { text-align: right; width: 1%; white-space: nowrap; }
+  .tag { margin-left: .6rem; font-size: .85rem; color: var(--gold); }
+  .tbl { max-height: 22rem; overflow-y: auto; }
 </style>
 </head>
 <body>
-
-  <a href="/index.html" class="back-nav">← Back to Portal</a>
-  <canvas id="bg"></canvas>
-
-  <div class="container">
-    <div id="login-card">
-      <h1>Admin Authentication</h1>
-      <p class="subtitle">Enter committee PIN to access control panel</p>
-      <form onsubmit="handleLogin(event)">
-        <div class="input-group">
-          <input type="password" id="pin-input" placeholder="••••" maxlength="6" style="text-align:center; letter-spacing:4px;" required autocomplete="current-password">
-        </div>
-        <button type="submit">Authenticate</button>
-      </form>
-      <div id="error-msg"></div>
-    </div>
-
-    <div id="dashboard">
-      <h1>TAM 80th Anniversary — Control Panel</h1>
-      <p class="subtitle">Manage live wall states, VIP spotlight, and placeholder generation</p>
-
-      <div class="card-grid">
-        <div class="panel-card" style="border-color: rgba(242, 193, 78, 0.5);">
-          <h3 style="color: #f2c14e;">👑 President / VIP Spotlight</h3>
-          <div class="input-group">
-            <label style="color: #f2c14e;">President / VIP Name</label>
-            <input type="text" id="vip-name-input" placeholder="e.g. Ir. Ts. President Name">
-          </div>
-          <button class="gold-btn" id="vip-btn" onclick="triggerVipZoom()">🌟 Trigger Spotlight Zoom on Display</button>
-        </div>
-
-        <div class="panel-card">
-          <h3>⚡ Placeholder Generator</h3>
-          <p style="font-size: 12px; color: #94a3b8; margin-bottom: 12px;">Seed the wall with sample nodes for testing before guests arrive.</p>
-          <button class="secondary-btn" onclick="seedPlaceholders(5)">+ Add 5 Demo Names</button>
-          <button class="secondary-btn" onclick="seedPlaceholders(15)" style="margin-top: 8px;">+ Add 15 Demo Names</button>
-        </div>
-
-        <div class="panel-card">
-          <h3>🎬 Scene Modes</h3>
-          <button onclick="triggerScene('collecting')">🟢 Normal Wall Mode</button>
-          <button onclick="triggerScene('title')" style="margin-top: 8px;">🎆 Trigger 80th Title & Fireworks</button>
-        </div>
-
-        <div class="panel-card">
-          <h3>⚠️ Reset Control</h3>
-          <p style="font-size: 12px; color: #94a3b8; margin-bottom: 12px;">Clear all submitted nodes from display wall.</p>
-          <button class="danger-btn" onclick="triggerReset()">Reset Wall (Clear All)</button>
-        </div>
-      </div>
-
-      <div class="panel-card">
-        <h3>Live Submissions Moderation</h3>
-        <div class="table-container">
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Type</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="names-table-body">
-              <tr><td colspan="3" style="text-align:center; color:#94a3b8;">Loading nodes...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <div class="watermark">Designed & Developed by Ts. Choong Hui Ping</div>
+<main>
+  <div id="login">
+    <h1>Control panel</h1>
+    <p class="muted" style="margin-top:.5rem">Enter the committee PIN to continue.</p>
+    <form id="login-form">
+      <label for="pin">PIN</label>
+      <input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required>
+      <button class="btn" type="submit">Sign in</button>
+      <p id="login-msg" role="alert"></p>
+    </form>
   </div>
 
+  <div id="panel" hidden>
+    <header>
+      <div>
+        <h1>Control panel</h1>
+        <p class="muted"><span id="total">0</span> names on the wall</p>
+      </div>
+      <button class="btn quiet" id="signout" type="button">Sign out</button>
+    </header>
+
+    <section aria-labelledby="order">
+      <h2 id="order">Running order</h2>
+      <ol class="steps">
+        <li>
+          <div>
+            <h3>Fill the wall</h3>
+            <p class="muted">Guests scan the QR code and their names appear. To test before guests arrive, add demo names.</p>
+            <div class="row">
+              <button class="btn quiet" data-seed="5" type="button">Add 5 demo names</button>
+              <button class="btn quiet" data-seed="15" type="button">Add 15 demo names</button>
+            </div>
+          </div>
+        </li>
+        <li>
+          <div>
+            <h3>Reveal the president</h3>
+            <p class="muted">The name appears large in the middle of the 80, then settles into its reserved place.</p>
+            <form class="row" id="vip-form">
+              <input id="vip" maxlength="40" placeholder="Name as shown on screen" aria-label="President's name as shown on screen" required>
+              <button class="btn" type="submit">Reveal on screen</button>
+            </form>
+          </div>
+        </li>
+        <li>
+          <div>
+            <h3>Show the anniversary title</h3>
+            <p class="muted">Starts the title card, fireworks and fanfare.</p>
+            <div class="row">
+              <button class="btn" id="title" type="button">Show title</button>
+              <button class="btn quiet" id="back" type="button">Return to the wall</button>
+            </div>
+          </div>
+        </li>
+      </ol>
+      <p id="status" role="status"></p>
+    </section>
+
+    <section aria-labelledby="names">
+      <h2 id="names">Names</h2>
+      <p id="empty" class="muted">No names yet. They appear here as guests join.</p>
+      <div class="tbl"><table id="tbl" hidden>
+        <thead><tr><th>Name</th><th><span class="sr" style="position:absolute;left:-9999px">Actions</span></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+    </section>
+
+    <section aria-labelledby="reset-h">
+      <h2 id="reset-h">Start over</h2>
+      <p class="muted" style="margin-bottom:1rem">Removes every name and returns the screen to the empty 80.</p>
+      <button class="btn danger" id="reset" type="button">Clear all names</button>
+    </section>
+  </div>
+  <p class="credit">Designed and developed by Ts. Choong Hui Ping</p>
+</main>
+
 <script>
-const bgCanvas = document.getElementById('bg');
-const bgCtx = bgCanvas.getContext('2d');
-let W = 0, H = 0, DPR = 1;
-let netNodes = [];
+const $ = (id) => document.getElementById(id);
+let token = sessionStorage.getItem('adminToken') || '';
+let source = null;
+const people = new Map();   // id -> entry
+const rowEls = new Map();   // id -> <tr>
 
-for(let i=0; i<60; i++) {
-  netNodes.push({ x: Math.random(), y: Math.random(), vx: (Math.random()-0.5)*0.001, vy: (Math.random()-0.5)*0.001 });
+function say(text) { $('status').textContent = text; }
+
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Admin-Token': token },
+    body: JSON.stringify(body || {}),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== '/api/admin/auth') signOut('Your session ended. Enter the PIN again.');
+  if (!res.ok) throw new Error(data.error || 'That did not work. Try again.');
+  return data;
 }
 
-function resize() {
-  DPR = window.devicePixelRatio || 1;
-  W = window.innerWidth; H = window.innerHeight;
-  bgCanvas.width = W * DPR; bgCanvas.height = H * DPR;
-  bgCanvas.style.width = W + 'px'; bgCanvas.style.height = H + 'px';
-  bgCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+/* ---- sign in / out ---- */
+function showPanel() {
+  $('login').hidden = true; $('panel').hidden = false;
+  if (!source) connect();
 }
-window.addEventListener('resize', resize);
-resize();
-
-function animate() {
-  bgCtx.clearRect(0, 0, W, H);
-  bgCtx.lineWidth = 2;
-  for(let i=0; i<netNodes.length; i++) {
-    let n = netNodes[i];
-    n.x += n.vx; n.y += n.vy;
-    if(n.x < 0 || n.x > 1) n.vx *= -1;
-    if(n.y < 0 || n.y > 1) n.vy *= -1;
-    let px = n.x * W, py = n.y * H;
-    bgCtx.fillStyle = '#00ffcc';
-    bgCtx.shadowColor = 'rgba(0, 255, 204, 0.8)';
-    bgCtx.shadowBlur = 6;
-    bgCtx.beginPath(); bgCtx.arc(px, py, 3, 0, Math.PI*2); bgCtx.fill();
-    bgCtx.shadowBlur = 0;
-    
-    for(let j=i+1; j<netNodes.length; j++) {
-      let n2 = netNodes[j];
-      let p2x = n2.x * W, p2y = n2.y * H;
-      let dist = Math.hypot(px - p2x, py - p2y);
-      if(dist < 180) {
-        bgCtx.strokeStyle = `rgba(0, 255, 204, ${0.35 * (1 - dist/180)})`;
-        bgCtx.beginPath(); bgCtx.moveTo(px, py); bgCtx.lineTo(p2x, p2y); bgCtx.stroke();
-      }
-    }
-  }
-  requestAnimationFrame(animate);
+function signOut(message) {
+  token = ''; sessionStorage.removeItem('adminToken');
+  if (source) { source.close(); source = null; }
+  clearList();
+  $('panel').hidden = true; $('login').hidden = false;
+  $('login-msg').textContent = message || '';
+  $('pin').value = ''; $('pin').focus();
 }
-requestAnimationFrame(animate);
-
-async function handleLogin(e) {
+$('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const pin = document.getElementById('pin-input').value.trim();
-  const errEl = document.getElementById('error-msg');
-  errEl.textContent = 'Authenticating...';
-
+  $('login-msg').textContent = 'Checking…';
   try {
-    const res = await fetch('/api/admin/auth', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ passcode: pin, pin: pin })
-    });
-
-    const data = await res.json();
-    if (res.ok && data.success) {
-      document.getElementById('login-card').style.display = 'none';
-      document.getElementById('dashboard').style.display = 'block';
-    } else {
-      errEl.textContent = 'Incorrect PIN. Please try again.';
-      document.getElementById('pin-input').value = '';
-    }
+    const data = await api('/api/admin/auth', { pin: $('pin').value.trim() });
+    token = data.token; sessionStorage.setItem('adminToken', token);
+    $('login-msg').textContent = '';
+    showPanel();
   } catch (err) {
-    errEl.textContent = 'Server connection error.';
-  }
-}
-
-let allNames = [];
-const source = new EventSource('/api/events');
-source.addEventListener('sync', (e) => {
-  const data = JSON.parse(e.data);
-  allNames = data.names || [];
-  renderTable();
-});
-source.addEventListener('name:new', (e) => {
-  const newName = JSON.parse(e.data);
-  if (!allNames.some(n => n.id === newName.id)) {
-    allNames.push(newName);
-    renderTable();
+    $('login-msg').textContent = err.message;
+    $('pin').value = '';
   }
 });
-source.addEventListener('names:batch', (e) => {
-  const batch = JSON.parse(e.data);
-  for (const n of batch) {
-    if (!allNames.some(item => item.id === n.id)) {
-      allNames.push(n);
-    }
-  }
-  renderTable();
-});
-source.addEventListener('name:deleted', (e) => {
-  const id = JSON.parse(e.data).id;
-  allNames = allNames.filter(n => n.id !== id);
-  renderTable();
-});
-source.addEventListener('name:reset', () => {
-  allNames = [];
-  renderTable();
-});
+$('signout').addEventListener('click', () => signOut(''));
+if (token) showPanel();
 
-function renderTable() {
-  const tbody = document.getElementById('names-table-body');
-  if (allNames.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color:#94a3b8;">No nodes submitted yet.</td></tr>`;
-    return;
-  }
-  tbody.innerHTML = allNames.map(n => `
-    <tr>
-      <td>${escapeHtml(n.name)}</td>
-      <td style="color:${n.featured ? '#f2c14e' : '#38bdf8'}">${n.featured ? '👑 President / VIP' : 'Participant'}</td>
-      <td>
-        <button class="action-btn danger-btn" onclick="deleteName('${n.id}')">Delete</button>
-      </td>
-    </tr>
-  `).join('');
+/* ---- live names (SSE) ---- */
+function connect() {
+  source = new EventSource('/api/events');
+  source.addEventListener('sync', (e) => { clearList(); JSON.parse(e.data).names.forEach(add); });
+  source.addEventListener('name:new', (e) => add(JSON.parse(e.data)));
+  source.addEventListener('names:batch', (e) => JSON.parse(e.data).forEach(add));
+  source.addEventListener('name:updated', (e) => { const n = JSON.parse(e.data); remove(n.id); add(n); });
+  source.addEventListener('name:deleted', (e) => remove(JSON.parse(e.data).id));
+  source.addEventListener('name:reset', clearList);
 }
 
-function escapeHtml(str) {
-  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function refresh() {
+  $('total').textContent = people.size;
+  $('empty').hidden = people.size > 0;
+  $('tbl').hidden = people.size === 0;
 }
-
-async function triggerVipZoom() {
-  const vipInput = document.getElementById('vip-name-input');
-  const vipBtn = document.getElementById('vip-btn');
-  const vipName = vipInput.value.trim() || 'President Ir. Ts. TAM';
-  
-  vipBtn.disabled = true;
-
-  await fetch('/api/names', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: vipName, featured: true })
-  });
-
-  await fetch('/api/scene', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ state: 'zoom', payload: { name: vipName } })
-  });
-
-  setTimeout(() => { vipBtn.disabled = false; }, 1200);
+function add(n) {
+  if (people.has(n.id)) return;
+  people.set(n.id, n);
+  const tr = document.createElement('tr');
+  const name = document.createElement('td'); name.textContent = n.name;
+  if (n.featured) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'President'; name.append(t); }
+  const act = document.createElement('td'); act.className = 'act';
+  const b = document.createElement('button');
+  b.className = 'btn quiet'; b.type = 'button'; b.textContent = 'Remove';
+  b.setAttribute('aria-label', 'Remove ' + n.name);
+  b.addEventListener('click', () => api('/api/admin/names/' + n.id + '/delete').catch((err) => say(err.message)));
+  act.append(b); tr.append(name, act);
+  rowEls.set(n.id, tr);
+  $('rows').prepend(tr);
+  refresh();
 }
+function remove(id) {
+  const tr = rowEls.get(id);
+  if (tr) tr.remove();
+  rowEls.delete(id); people.delete(id);
+  refresh();
+}
+function clearList() { people.clear(); rowEls.clear(); $('rows').replaceChildren(); refresh(); }
 
-async function seedPlaceholders(count) {
-  const btn = event.target;
+/* ---- actions ---- */
+document.querySelectorAll('[data-seed]').forEach((btn) => btn.addEventListener('click', async () => {
   btn.disabled = true;
-  try {
-    await fetch('/api/names/seed', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ count })
-    });
-  } catch (err) {
-    console.error('Seed error:', err);
-  }
-  setTimeout(() => { btn.disabled = false; }, 1000);
-}
+  try { await api('/api/admin/seed', { count: Number(btn.dataset.seed) }); say(`Added ${btn.dataset.seed} demo names.`); }
+  catch (err) { say(err.message); }
+  setTimeout(() => { btn.disabled = false; }, 800);
+}));
 
-async function triggerScene(state) {
-  await fetch('/api/scene', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ state })
-  });
-}
-
-async function triggerReset() {
-  if (confirm('Are you sure you want to clear all nodes and reset the wall?')) {
-    await fetch('/api/reset', { method: 'POST' });
-  }
-}
-
-async function deleteName(id) {
-  await fetch(`/api/names/${id}/delete`, { method: 'POST' });
-}
+$('vip-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try { await api('/api/admin/vip', { name: $('vip').value }); say('Revealing the president on the big screen.'); }
+  catch (err) { say(err.message); }
+});
+$('title').addEventListener('click', async () => {
+  try { await api('/api/admin/scene', { state: 'title' }); say('Title card is on the big screen.'); }
+  catch (err) { say(err.message); }
+});
+$('back').addEventListener('click', async () => {
+  try { await api('/api/admin/scene', { state: 'collecting' }); say('Back to the wall of names.'); }
+  catch (err) { say(err.message); }
+});
+$('reset').addEventListener('click', async () => {
+  if (!confirm(`Remove all ${people.size} names from the wall? This can't be undone.`)) return;
+  try { await api('/api/admin/reset'); say('The wall is empty.'); }
+  catch (err) { say(err.message); }
+});
 </script>
 </body>
 </html>
