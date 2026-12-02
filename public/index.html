@@ -3,29 +3,79 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TAM Penang 80th anniversary — wall of names</title>
+<title>Add your name — TAM Penang 80th anniversary</title>
 <link rel="stylesheet" href="/theme.css">
 <style>
-  main { max-width: 40rem; margin: 0 auto; padding: clamp(2rem, 8vw, 4rem) 1.25rem; }
+  main { max-width: 30rem; margin: 0 auto; padding: clamp(1.5rem, 6vw, 3rem) 1.25rem 4rem; }
+  .mark { font: 700 3.5rem/1 var(--serif); color: var(--gold); margin-bottom: 1rem; }
   h1 { margin-bottom: .75rem; }
-  .lead { color: var(--muted); margin-bottom: 2.5rem; }
-  ul { list-style: none; margin: 0 0 3rem; padding: 0; border-top: 1px solid var(--rule); }
-  li { border-bottom: 1px solid var(--rule); }
-  a { display: block; padding: 1.1rem .25rem; color: inherit; text-decoration: none; }
-  a:hover h2 { color: var(--gold); }
-  h2 { margin-bottom: .2rem; }
+  .lead { color: var(--muted); margin-bottom: 2rem; }
+  .hint { font-size: .875rem; color: var(--muted); margin: .4rem 0 1.25rem; }
+  form .btn, #again { width: 100%; }
+  #msg { min-height: 1.5rem; margin-top: .9rem; color: var(--alert); }
+  #done { animation: in .3s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>TAM Penang 80th anniversary wall of names</h1>
-  <p class="lead">Open each page on the device it is meant for.</p>
-  <ul>
-    <li><a href="/display.html"><h2>Big screen</h2><p class="muted">Open full screen on the projector computer. Press F11 in most browsers.</p></a></li>
-    <li><a href="/admin.html"><h2>Control panel</h2><p class="muted">For the operator. Reveals the president, shows the title and removes names. Needs the PIN.</p></a></li>
-    <li><a href="/submit.html"><h2>Name entry page</h2><p class="muted">Guests reach this by scanning the QR code on the big screen.</p></a></li>
-  </ul>
-  <p class="credit">Designed and developed by Ts. Choong Hui Ping</p>
+  <div id="form-view">
+    <p class="mark" aria-hidden="true">80</p>
+    <h1>Add your name to the wall</h1>
+    <p class="lead">Your name will appear on the big screen as part of the 80 for TAM Penang's 80th anniversary.</p>
+    <form id="f" novalidate>
+      <label for="name">Your name</label>
+      <input id="name" name="name" maxlength="40" autocomplete="name" placeholder="e.g. Ir. Ts. Ahmad bin Abdullah" required>
+      <p class="hint">Up to 40 characters, written the way you want it shown.</p>
+      <button class="btn" id="go" type="submit">Add my name</button>
+      <p id="msg" role="alert"></p>
+    </form>
+  </div>
+
+  <div id="done" hidden>
+    <p class="mark" aria-hidden="true">80</p>
+    <h1>You're on the wall</h1>
+    <p class="lead">Look up at the big screen to find your name.</p>
+    <button class="btn quiet" id="again" type="button">Add another name</button>
+  </div>
 </main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const input = $('name'), go = $('go'), msg = $('msg');
+
+$('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = input.value.trim();
+  if (!name) { msg.textContent = 'Enter your name to add it to the wall.'; input.focus(); return; }
+  go.disabled = true; msg.textContent = '';
+  try {
+    const res = await fetch('/api/names', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      msg.textContent = data.error || 'Your name was not added. Try again.';
+      go.disabled = false;
+      return;
+    }
+    input.value = '';
+    $('form-view').hidden = true;
+    $('done').hidden = false;
+  } catch (err) {
+    msg.textContent = "Couldn't reach the screen. Check you're on the event Wi-Fi and try again.";
+    go.disabled = false;
+  }
+});
+
+$('again').addEventListener('click', () => {
+  $('done').hidden = true;
+  $('form-view').hidden = false;
+  go.disabled = false;
+  input.focus();
+});
+</script>
 </body>
 </html>
