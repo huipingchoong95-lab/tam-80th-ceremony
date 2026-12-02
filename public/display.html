@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TAM Penang 80th anniversary — wall of names</title>
 <link rel="stylesheet" href="/theme.css">
+<script src="/bg.js" defer></script>
 <style>
   html, body { height: 100%; overflow: hidden; }
   canvas { position: fixed; inset: 0; }
@@ -41,7 +42,6 @@ const SPARK = [GOLD, IVORY];
 const SHOW = ['80', 'TAM', '2027'];             // words the fireworks draw
 const TITLE = ['80th Anniversary', 'TAM Penang'];
 const ZOOM_IN = 900, ZOOM_HOLD = 2200, ZOOM_OUT = 900, TITLE_IN = 1200;
-const SHOW_RESERVED_OUTLINE = true;             // dashed box marking the president's spot until the reveal
 
 const $ = (id) => document.getElementById(id);
 const base = $('base'), fx = $('fx');
@@ -103,7 +103,6 @@ function shapeText(ctx, stroke) {
   if (stroke) ctx.strokeText('80', 0, 0); else ctx.fillText('80', 0, 0);
   ctx.restore();
 }
-const inReserved = (x, y, pad) => Math.abs(x - L.cx) < L.rw + pad && Math.abs(y - L.cy) < L.rh + pad;
 
 // Farthest-point ordering: any first N slots are spread evenly over the shape,
 // so the 80 fills in evenly and nothing ever has to move.
@@ -141,13 +140,11 @@ function layout() {
   }
   L.cx = x1 > x0 ? (x0 + x1) / 2 : W / 2;      // centre of the 80 = the gap between the digits
   L.cy = y1 > y0 ? (y0 + y1) / 2 : H / 2;
-  L.presPx = Math.min(W * 0.075, 96);
-  L.rw = Math.min(W * 0.17, 340);               // reserved half-width and half-height
-  L.rh = L.presPx * 0.8;
+  L.presPx = Math.min(W * 0.09, 140);           // the president's name: big, in the middle, over the names
 
   const cand = [];
   for (let y = 8; y < H; y += 12) for (let x = 8; x < W; x += 12) {
-    if (mask[(y * W + x) * 4 + 3] <= 128 || inReserved(x, y, 10)) continue;
+    if (mask[(y * W + x) * 4 + 3] <= 128) continue;
     if (x < 330 && y > H - 150) continue;       // keep clear of the counter
     if (x > W - 340 && y < 400) continue;       // ...and the QR code
     cand.push({ x, y });
@@ -188,7 +185,6 @@ function measure(name, featured) {
 function tint(name) { let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return TINTS[h % TINTS.length]; }
 
 function collides(x, y, hw, hh, self) {
-  if (Math.abs(x - L.cx) < hw + L.rw + 6 && Math.abs(y - L.cy) < hh + L.rh + 6) return true;
   for (const o of words.values()) {
     if (o === self || o.featured || o.x === undefined) continue;
     if (Math.abs(x - o.x) < hw + (o.unitW * o.fontPx) / 2 + 4 && Math.abs(y - o.y) < hh + o.fontPx * 0.62 + 2) return true;
@@ -220,11 +216,11 @@ function pickSlot(w) {
   }
   slotUsed[i] = true; w.slot = i; w.x = slots[i].x; w.y = slots[i].y;
 }
-function setPresident(w) {      // the reserved spot: always the middle of the 80
+function setPresident(w) {      // always the middle of the 80, drawn over the participants' names
   if (w.slot >= 0) slotUsed[w.slot] = false;
   w.featured = true; w.slot = -1; w.rot = 0; w.color = GOLD;
   w.unitW = measure(w.name, true);
-  w.fontPx = Math.min(L.presPx, (L.rw * 2) / w.unitW);
+  w.fontPx = Math.min(L.presPx, (W * 0.56) / w.unitW);
   w.x = L.cx; w.y = L.cy; president = w;
 }
 function addWord(e, animate, delay) {
@@ -253,18 +249,18 @@ function relayout() {           // first load, and any time the window size chan
 function stamp(ctx, w) {
   ctx.save(); ctx.translate(w.x, w.y); if (w.rot) ctx.rotate(w.rot);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (w.featured) {
-    ctx.font = `700 ${w.fontPx}px ${SERIF}`; ctx.fillStyle = GOLD; ctx.shadowColor = 'rgba(233,185,73,.55)'; ctx.shadowBlur = 24;
-  } else { ctx.font = `600 ${w.fontPx}px ${SANS}`; ctx.fillStyle = w.color; }
-  ctx.fillText(w.name, 0, 0); ctx.restore();
+  if (w.featured) haloText(ctx, w.name, w.fontPx);
+  else { ctx.font = `600 ${w.fontPx}px ${SANS}`; ctx.fillStyle = w.color; ctx.fillText(w.name, 0, 0); }
+  ctx.restore();
+}
+function haloText(ctx, text, px) {   // gold name with a navy outline and a soft glow
+  ctx.font = `700 ${px}px ${SERIF}`; ctx.lineJoin = 'round';
+  ctx.lineWidth = px * 0.2; ctx.strokeStyle = `rgba(${INK},.94)`; ctx.strokeText(text, 0, 0);
+  ctx.shadowColor = 'rgba(233,185,73,.55)'; ctx.shadowBlur = 24; ctx.fillStyle = GOLD; ctx.fillText(text, 0, 0);
 }
 function redraw() {
   bctx.clearRect(0, 0, W, H);
   bctx.save(); bctx.strokeStyle = 'rgba(243,234,215,.16)'; bctx.lineWidth = 2; shapeText(bctx, true);
-  if (SHOW_RESERVED_OUTLINE && !president) {
-    bctx.strokeStyle = 'rgba(233,185,73,.45)'; bctx.setLineDash([8, 8]);
-    bctx.strokeRect(L.cx - L.rw, L.cy - L.rh, L.rw * 2, L.rh * 2);
-  }
   bctx.restore();
   for (const w of words.values()) if (!w.pending) stamp(bctx, w);
   $('counter').textContent = words.size;
@@ -344,7 +340,7 @@ class Bit {             // one dot of a firework word: bursts out, then pulls in
 
 function zoomPose(now) {
   const w = zoom.w, e = now - zoom.t0;
-  const bigPx = Math.min(H * .18, W * .1, (W * .86) / w.unitW);
+  const bigPx = Math.min(H * .24, W * .13, (W * .9) / w.unitW);
   const from = { x: L.cx, y: L.cy, px: bigPx * .15 }, big = { x: W / 2, y: H * .46, px: bigPx }, to = { x: L.cx, y: L.cy, px: w.fontPx };
   let a = big, b = big, k = 0;
   if (e < ZOOM_IN) { a = from; k = easeOutBack(e / ZOOM_IN); dim = .7 * (e / ZOOM_IN); }
@@ -386,8 +382,8 @@ function frame(now) {
     if (Math.random() < .7) dust();
   }
   if (pose) {
-    fctx.save(); fctx.translate(pose.x, pose.y); fctx.font = `700 ${pose.px}px ${SERIF}`; fctx.textAlign = 'center'; fctx.textBaseline = 'middle';
-    fctx.fillStyle = GOLD; fctx.shadowColor = 'rgba(233,185,73,.6)'; fctx.shadowBlur = 30; fctx.fillText(pose.name, 0, 0); fctx.restore();
+    fctx.save(); fctx.translate(pose.x, pose.y); fctx.textAlign = 'center'; fctx.textBaseline = 'middle';
+    haloText(fctx, pose.name, pose.px); fctx.restore();
     if (Math.random() < .6) twinkle(pose.x, pose.y, (pose.w.unitW * pose.px) / 2, pose.px * .5);
   } else if (president && !president.pending && Math.random() < .12) {
     twinkle(president.x, president.y, (president.unitW * president.fontPx) / 2, president.fontPx * .5);
