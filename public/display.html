@@ -2,871 +2,466 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>TAM Penang 80th Anniversary — Wall of Names</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TAM Penang 80th anniversary — wall of names</title>
+<link rel="stylesheet" href="/theme.css">
 <style>
-  html, body { margin: 0; padding: 0; height: 100%; background: #040914; overflow: hidden; font-family: sans-serif; cursor: default; }
-  canvas { position: absolute; top: 0; left: 0; }
-  #bg { z-index: 1; }
-  #base { z-index: 2; }
-  #fx { z-index: 3; pointer-events: none; }
-  
-  #hud {
-    position: absolute; top: 32px; left: 36px; z-index: 10;
-    display: flex; align-items: center; gap: 16px;
-    background: rgba(10, 20, 35, 0.7); backdrop-filter: blur(12px);
-    padding: 16px 28px; border-radius: 40px; border: 1px solid rgba(0, 255, 204, 0.3);
-    color: #e0f2fe; font-size: 22px; font-weight: 600;
-    box-shadow: 0 4px 24px rgba(0, 255, 204, 0.15);
-  }
-  #counter { color: #00ffcc; font-size: 32px; font-weight: 800; text-shadow: 0 0 10px rgba(0,255,204,0.5); }
-
-  #qr-hud {
-    position: absolute; top: 32px; right: 36px; z-index: 10;
-    background: rgba(10, 20, 35, 0.7); backdrop-filter: blur(12px);
-    padding: 20px; border-radius: 20px; border: 1px solid rgba(0, 255, 204, 0.3);
-    text-align: center; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 12px;
-    box-shadow: 0 4px 24px rgba(0, 255, 204, 0.15);
-  }
-  #qr-hud img { width: 220px; height: 220px; border-radius: 12px; background: #fff; padding: 6px; }
-  #qr-hud span { font-size: 16px; font-weight: 600; color: #00ffcc; letter-spacing: 0.5px; }
-
-  #watermark {
-    position: absolute; bottom: 16px; right: 28px; z-index: 10;
-    color: rgba(0, 255, 204, 0.45); font-size: 13px; font-weight: 500;
-    letter-spacing: 0.5px; pointer-events: none;
-    text-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
-  }
+  html, body { height: 100%; overflow: hidden; }
+  canvas { position: fixed; inset: 0; }
+  #count { position: fixed; left: 40px; bottom: 30px; display: flex; align-items: baseline; gap: 14px; }
+  #counter { font: 700 clamp(44px, 4.2vw, 72px)/1 var(--serif); font-variant-numeric: tabular-nums; }
+  #count span { color: var(--muted); font-size: clamp(16px, 1.3vw, 24px); }
+  #join { position: fixed; top: 32px; right: 36px; margin: 0; width: clamp(200px, 12.5vw, 300px); }
+  #join img { display: block; width: 100%; aspect-ratio: 1; padding: 10px; background: #fff; border-radius: 8px; }
+  #join img[hidden] { display: none; }
+  #join figcaption { margin-top: 12px; font: 600 clamp(17px, 1.3vw, 24px)/1.3 var(--serif); }
+  #join small { display: block; margin-top: 4px; font: 400 clamp(13px, 1vw, 18px) var(--sans); color: var(--muted); overflow-wrap: anywhere; }
+  #credit { position: fixed; right: 28px; bottom: 18px; margin: 0; font-size: 13px; color: var(--muted); }
 </style>
 </head>
 <body>
-  <canvas id="bg"></canvas>
-  <canvas id="base"></canvas>
-  <canvas id="fx"></canvas>
+<canvas id="base"></canvas>
+<canvas id="fx"></canvas>
 
-  <div id="hud">
-    <span>Nodes Connected:</span>
-    <span id="counter">0</span>
-  </div>
-
-  <div id="qr-hud">
-    <img id="qr-img" src="" alt="Scan QR">
-    <span>Scan to Join Network</span>
-  </div>
-  
-  <div id="watermark">Designed & Developed by Ts. Choong Hui Ping</div>
+<div id="count" aria-live="polite"><b id="counter">0</b><span>names on the wall</span></div>
+<figure id="join">
+  <img id="qr" alt="QR code that opens the name entry page" hidden>
+  <figcaption>Scan to add your name<small id="join-url"></small></figcaption>
+</figure>
+<p id="credit">Designed and developed by Ts. Choong Hui Ping</p>
 
 <script>
-const PALETTE = ['#ffffff', '#f2c14e', '#fbbf24', '#ff77ff', '#ffaa33', '#ff3366', '#ffdd55'];
-const FEATURED_COLOR = '#f2c14e';
-const SHAPE_TEXT = '80';
-const TITLE_LINE1 = '80th Anniversary';
-const TITLE_LINE2 = 'TAM Penang';
-const FIREWORK_WORDS = ['80', 'TAM', '2027'];
+'use strict';
+const SHAPE_FONT = 'Arial, Helvetica, sans-serif'; // the "80" outline keeps the geometry you tuned
+const SANS = '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
+const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
+const IVORY = '#f3ead7', GOLD = '#e9b949', INK = '12,26,43';
+const TINTS = [IVORY, '#e7d3a1', '#b8c7da'];   // names: ivory, champagne, mist blue
+const SPARK = [GOLD, IVORY];
+const SHOW = ['80', 'TAM', '2027'];             // words the fireworks draw
+const TITLE = ['80th Anniversary', 'TAM Penang'];
+const ZOOM_IN = 900, ZOOM_HOLD = 2200, ZOOM_OUT = 900, TITLE_IN = 1200;
+const SHOW_RESERVED_OUTLINE = true;             // dashed box marking the president's spot until the reveal
 
-const ZOOM_IN_MS = 900;
-const ZOOM_HOLD_MS = 2200;
-const ZOOM_OUT_MS = 900;
-const TITLE_IN_MS = 1200;
+const $ = (id) => document.getElementById(id);
+const base = $('base'), fx = $('fx');
+const bctx = base.getContext('2d'), fctx = fx.getContext('2d');
+const mctx = document.createElement('canvas').getContext('2d');
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const easeOutBack = (t) => 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * Math.pow(t - 1, 2);
+const easeInOut = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-const AudioContext = window.AudioContext || window.webkitAudioContext;
-const audioCtx = new AudioContext();
-
-// Aggressive auto-unlock for browser audio policies
-function unlockAudio() {
-  if (audioCtx.state === 'suspended') {
-    audioCtx.resume();
+/* ---------------- sound ---------------- */
+const AC = window.AudioContext || window.webkitAudioContext;
+const audio = AC ? new AC() : null;
+const unlock = () => { if (audio && audio.state === 'suspended') audio.resume(); };
+['pointerdown', 'keydown', 'touchstart', 'mousemove'].forEach((ev) => addEventListener(ev, unlock, { once: true, passive: true }));
+let fanfare = null, fanfareSrc = null, noise = null;
+if (audio) {
+  fetch('./Grand_Gala_Fanfare.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+    .then((b) => audio.decodeAudioData(b)).then((b) => { fanfare = b; }).catch(() => {});
+}
+function startFanfare() {
+  unlock(); stopFanfare();
+  if (!audio || !fanfare) return;
+  const src = audio.createBufferSource(), g = audio.createGain();
+  src.buffer = fanfare; src.loop = true; g.gain.value = 0.6;
+  src.connect(g); g.connect(audio.destination); src.start(0); fanfareSrc = src;
+}
+function stopFanfare() { if (fanfareSrc) { try { fanfareSrc.stop(); } catch (e) {} fanfareSrc = null; } }
+function boom() {
+  if (!audio) return;
+  unlock();
+  if (!noise) {
+    const n = Math.floor(audio.sampleRate * 1.2);
+    noise = audio.createBuffer(1, n, audio.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
   }
-  try {
-    const buffer = audioCtx.createBuffer(1, 1, audioCtx.sampleRate);
-    const channel = buffer.getChannelData(0);
-    channel[0] = 0;
-    const node = audioCtx.createBufferSource();
-    node.buffer = buffer;
-    node.connect(audioCtx.destination);
-    node.start(0);
-  } catch(e) {}
+  const t = audio.currentTime, src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+  src.buffer = noise; f.type = 'lowpass';
+  f.frequency.setValueAtTime(600, t); f.frequency.exponentialRampToValueAtTime(40, t + 1.2);
+  g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.01, t + 1.2);
+  src.connect(f); f.connect(g); g.connect(audio.destination); src.start();
+}
+function blip() {
+  if (!audio || audio.state !== 'running') return;
+  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(880, t); o.frequency.exponentialRampToValueAtTime(440, t + 0.18);
+  g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+  o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.2);
 }
 
-['click', 'touchstart', 'keydown', 'pointerdown', 'mousemove'].forEach(evt => {
-  document.addEventListener(evt, unlockAudio, { once: true, passive: true });
-});
-window.addEventListener('load', unlockAudio);
+/* ---------------- layout: the 80, its slots, the president's reserved spot ---------------- */
+let W = 0, H = 0, L = null, mask = null;
+let slots = [], slotUsed = [], slotCursor = 0, shapePts = {};
 
-// Load custom Grand_Gala_Fanfare.mp3 via Web Audio API buffer
-let titleAudioBuffer = null;
-let titleAudioSource = null;
-
-fetch('./Grand_Gala_Fanfare.mp3')
-  .then(res => res.arrayBuffer())
-  .then(data => audioCtx.decodeAudioData(data))
-  .then(buffer => { titleAudioBuffer = buffer; })
-  .catch(() => console.log('Custom title audio file Grand_Gala_Fanfare.mp3 not found.'));
-
-function startTitleBGM() {
-  unlockAudio();
-  if (!titleAudioBuffer) return;
-  stopTitleBGM();
-
-  titleAudioSource = audioCtx.createBufferSource();
-  titleAudioSource.buffer = titleAudioBuffer;
-  titleAudioSource.loop = true;
-  
-  const gainNode = audioCtx.createGain();
-  gainNode.gain.setValueAtTime(0.6, audioCtx.currentTime);
-  
-  titleAudioSource.connect(gainNode);
-  gainNode.connect(audioCtx.destination);
-  titleAudioSource.start(0);
+function shapeText(ctx, stroke) {
+  ctx.save(); ctx.translate(L.ox, L.oy); ctx.scale(1.35, 1);
+  ctx.font = `700 ${L.fontPx}px ${SHAPE_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (stroke) ctx.strokeText('80', 0, 0); else ctx.fillText('80', 0, 0);
+  ctx.restore();
 }
+const inReserved = (x, y, pad) => Math.abs(x - L.cx) < L.rw + pad && Math.abs(y - L.cy) < L.rh + pad;
 
-function stopTitleBGM() {
-  if (titleAudioSource) {
-    try { titleAudioSource.stop(); titleAudioSource.disconnect(); } catch(e){}
-    titleAudioSource = null;
-  }
-}
-
-function playBoom() {
-  unlockAudio();
-  const bufferSize = audioCtx.sampleRate * 1.2;
-  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-  
-  const noise = audioCtx.createBufferSource();
-  noise.buffer = buffer;
-  const filter = audioCtx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(600, audioCtx.currentTime);
-  filter.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 1.2);
-  
-  const gain = audioCtx.createGain();
-  gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1.2);
-  
-  noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
-  noise.start();
-}
-
-function playLaserBlip() {
-  unlockAudio();
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(800, audioCtx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(200, audioCtx.currentTime + 0.25);
-  gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
-  osc.connect(gain); gain.connect(audioCtx.destination);
-  osc.start(); osc.stop(audioCtx.currentTime + 0.25);
-}
-
-const tamLogo = new Image();
-tamLogo.onload = () => { if (titleAnim) ensureLoop(); };
-tamLogo.src = './tam-logo.png';
-
-const bgCanvas = document.getElementById('bg');
-const baseCanvas = document.getElementById('base');
-const fxCanvas = document.getElementById('fx');
-const bgCtx = bgCanvas.getContext('2d');
-const baseCtx = baseCanvas.getContext('2d');
-const fxCtx = fxCanvas.getContext('2d');
-const counterEl = document.getElementById('counter');
-
-let W = 0, H = 0, DPR = 1;
-let slots = [], placed = new Map(), slotIndex = 0;
-let incomingPackets = [], loopRunning = false;
-let dimAlpha = 0, zoomAnim = null, titleAnim = null;
-let fireworks = [], particles = [], sparklers = [], titleStardust = [], netNodes = [];
-let shapePointsMap = {}, sequenceIndex = 0, fireworkTimer = 0;
-
-for(let i=0; i<85; i++) {
-  netNodes.push({ x: Math.random(), y: Math.random(), vx: (Math.random()-0.5)*0.001, vy: (Math.random()-0.5)*0.001 });
-}
-
-function generateShapePoints() {
-  shapePointsMap = {};
-  const boxW = 400, boxH = 200;
-  const off = document.createElement('canvas');
-  off.width = boxW; off.height = boxH;
-  const octx = off.getContext('2d');
-  
-  for (const word of FIREWORK_WORDS) {
-    octx.clearRect(0, 0, boxW, boxH);
-    const fontPx = Math.min(W * 0.12, 85);
-    octx.font = `bold ${fontPx}px Arial, sans-serif`;
-    octx.textAlign = 'center'; octx.textBaseline = 'middle';
-    octx.fillStyle = '#fff';
-    octx.fillText(word, boxW / 2, boxH / 2);
-
-    const img = octx.getImageData(0, 0, boxW, boxH).data;
-    const points = [];
-    const step = 3;
-    for (let y = 0; y < boxH; y += step) {
-      for (let x = 0; x < boxW; x += step) {
-        if (img[(y * boxW + x) * 4 + 3] > 128) {
-          points.push({ dx: x - boxW / 2, dy: y - boxH / 2 });
-        }
-      }
-    }
-    shapePointsMap[word] = points;
-  }
-}
-
-class Sparkle {
-  constructor(cx, cy, spread = 220) {
-    this.cx = cx;
-    this.cy = cy;
-    const angle = Math.random() * Math.PI * 2;
-    const radius = Math.random() * spread + 10;
-    this.x = cx + Math.cos(angle) * radius;
-    this.y = cy + Math.sin(angle) * radius;
-    this.vx = (Math.random() - 0.5) * 1.5;
-    this.vy = (Math.random() - 0.5) * 1.5 - 0.3;
-    this.size = Math.random() * 3 + 1;
-    this.alpha = 1;
-    this.decay = Math.random() * 0.025 + 0.012;
-    this.color = Math.random() > 0.3 ? '#f2c14e' : '#ffffff';
-  }
-  update() {
-    this.x += this.vx;
-    this.y += this.vy;
-    this.alpha -= this.decay;
-  }
-  draw() {
-    if (this.alpha <= 0) return;
-    fxCtx.save();
-    fxCtx.globalAlpha = Math.max(0, this.alpha);
-    fxCtx.fillStyle = this.color;
-    fxCtx.shadowColor = this.color;
-    fxCtx.shadowBlur = 10;
-    fxCtx.beginPath();
-    fxCtx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-    fxCtx.fill();
-    fxCtx.restore();
-  }
-}
-
-class TitleStardust {
-  constructor() {
-    this.x = Math.random() * W;
-    this.y = H + 20;
-    this.vx = (Math.random() - 0.5) * 1.2;
-    this.vy = -(Math.random() * 2.5 + 1.2);
-    this.size = Math.random() * 3.5 + 1;
-    this.alpha = Math.random() * 0.8 + 0.2;
-    this.decay = Math.random() * 0.012 + 0.005;
-    this.color = Math.random() > 0.4 ? '#f2c14e' : (Math.random() > 0.5 ? '#ffffff' : '#00ffcc');
-  }
-  update() {
-    this.x += this.vx;
-    this.y += this.vy;
-    this.alpha -= this.decay;
-  }
-  draw() {
-    if (this.alpha <= 0) return;
-    fxCtx.save();
-    fxCtx.globalAlpha = Math.max(0, this.alpha);
-    fxCtx.fillStyle = this.color;
-    fxCtx.shadowColor = this.color;
-    fxCtx.shadowBlur = 12;
-    fxCtx.beginPath();
-    fxCtx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-    fxCtx.fill();
-    fxCtx.restore();
-  }
-}
-
-class IncomingPacket {
-  constructor(wordObj) {
-    this.wordObj = wordObj;
-    this.startX = wordObj.x + (Math.random() * 200 - 100);
-    this.startY = -80;
-    this.x = this.startX;
-    this.y = this.startY;
-    this.targetX = wordObj.x;
-    this.targetY = wordObj.y;
-    this.speed = 4.5;
-    this.trail = [];
-    this.fading = false;
-    this.trailAlpha = 1;
-    this.alive = true;
-  }
-  update() {
-    if (!this.fading) {
-      let dx = this.targetX - this.x;
-      let dy = this.targetY - this.y;
-      let dist = Math.hypot(dx, dy);
-
-      this.trail.push({ x: this.x, y: this.y });
-      if (this.trail.length > 40) this.trail.shift();
-
-      if (dist < this.speed) {
-        this.fading = true;
-        playLaserBlip();
-        stampWord(baseCtx, this.wordObj, 1);
-      } else {
-        this.x += (dx / dist) * this.speed;
-        this.y += (dy / dist) * this.speed;
-      }
-    } else {
-      this.trailAlpha -= 0.04;
-      if (this.trailAlpha <= 0) this.alive = false;
+// Farthest-point ordering: any first N slots are spread evenly over the shape,
+// so the 80 fills in evenly and nothing ever has to move.
+function orderSlots(c, limit) {
+  const n = c.length, out = [], d = new Float32Array(n).fill(Infinity);
+  let k = n ? Math.floor(Math.random() * n) : -1;
+  while (k >= 0 && out.length < limit) {
+    const p = c[k]; out.push(p); d[k] = -1;
+    let best = -1; k = -1;
+    for (let i = 0; i < n; i++) {
+      if (d[i] < 0) continue;
+      const dd = (c[i].x - p.x) ** 2 + (c[i].y - p.y) ** 2;
+      if (dd < d[i]) d[i] = dd;
+      if (d[i] > best) { best = d[i]; k = i; }
     }
   }
-  draw() {
-    if (this.trail.length > 1 && this.trailAlpha > 0) {
-      fxCtx.save();
-      const isVip = this.wordObj.featured;
-      fxCtx.strokeStyle = isVip ? `rgba(242, 193, 78, ${Math.max(0, 0.9 * this.trailAlpha)})` : `rgba(0, 255, 204, ${Math.max(0, 0.8 * this.trailAlpha)})`;
-      fxCtx.lineWidth = isVip ? 4 : 2.5;
-      fxCtx.shadowColor = isVip ? '#f2c14e' : '#00ffcc';
-      fxCtx.shadowBlur = 14;
-      fxCtx.beginPath();
-      fxCtx.moveTo(this.trail[0].x, this.trail[0].y);
-      for (let t of this.trail) fxCtx.lineTo(t.x, t.y);
-      fxCtx.stroke();
-      fxCtx.restore();
-    }
-
-    if (!this.fading) {
-      fxCtx.save();
-      fxCtx.translate(this.x, this.y);
-      fxCtx.textAlign = 'center';
-      fxCtx.textBaseline = 'middle';
-      const isVip = this.wordObj.featured;
-      fxCtx.font = `${isVip ? '800' : '700'} ${Math.max(10, this.wordObj.fontPx * 1.1)}px Arial, sans-serif`;
-      fxCtx.fillStyle = isVip ? '#f2c14e' : '#ffffff';
-      fxCtx.shadowColor = isVip ? '#f2c14e' : '#00ffcc';
-      fxCtx.shadowBlur = 12;
-      fxCtx.fillText(this.wordObj.name, 0, 0);
-      fxCtx.restore();
-    }
-  }
+  return out;
 }
 
-class Firework {
-  constructor(word) {
-    this.x = Math.random() * (W * 0.65) + (W * 0.175);
-    this.y = H;
-    this.targetY = Math.random() * (H * 0.35) + (H * 0.15);
-    this.speed = Math.random() * 3 + 8;
-    this.color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
-    this.word = word;
-    this.alive = true;
+function layout() {
+  const dpr = window.devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  for (const c of [base, fx]) {
+    c.width = W * dpr; c.height = H * dpr; c.style.width = W + 'px'; c.style.height = H + 'px';
+    c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-  update() {
-    this.y -= this.speed;
-    if (this.y <= this.targetY) { 
-      this.alive = false; 
-      this.explode(); 
-    }
-  }
-  explode() {
-    playBoom();
-    const points = shapePointsMap[this.word];
-    if (!points || points.length === 0) return;
-
-    const count = Math.min(points.length, 260);
-    const shuffled = [...points].sort(() => Math.random() - 0.5);
-
-    for (let i = 0; i < count; i++) {
-      const pt = shuffled[i % shuffled.length];
-      particles.push(new ShapeParticle(this.x, this.targetY, this.x + pt.dx, this.targetY + pt.dy, this.color));
-    }
-  }
-  draw() {
-    fxCtx.fillStyle = this.color;
-    fxCtx.beginPath(); fxCtx.arc(this.x, this.y, 3, 0, Math.PI * 2); fxCtx.fill();
-  }
-}
-
-class ShapeParticle {
-  constructor(startX, startY, targetX, targetY, color) {
-    this.x = startX; this.y = startY;
-    this.targetX = targetX; this.targetY = targetY;
-    const angle = Math.random() * Math.PI * 2;
-    const speed = Math.random() * 7 + 2;
-    this.vx = Math.cos(angle) * speed;
-    this.vy = Math.sin(angle) * speed;
-    this.alpha = 1; this.color = color;
-    this.phase = 'burst'; this.timer = 0;
-  }
-  update() {
-    this.timer++;
-    if (this.phase === 'burst') {
-      this.x += this.vx; this.y += this.vy;
-      this.vx *= 0.88; this.vy *= 0.88;
-      if (this.timer > 18) this.phase = 'forming';
-    } else {
-      this.x += (this.targetX - this.x) * 0.12;
-      this.y += (this.targetY - this.y) * 0.12;
-      if (this.timer > 110) this.alpha -= 0.025;
-    }
-  }
-  draw() {
-    if (this.alpha <= 0) return;
-    fxCtx.save();
-    fxCtx.globalAlpha = Math.max(0, this.alpha);
-    fxCtx.fillStyle = this.color;
-    fxCtx.shadowColor = this.color;
-    fxCtx.shadowBlur = 8;
-    fxCtx.beginPath(); fxCtx.arc(this.x, this.y, 2.2, 0, Math.PI * 2); fxCtx.fill();
-    fxCtx.restore();
-  }
-}
-
-fetch('/api/qr').then(res => res.json()).then(data => { document.getElementById('qr-img').src = data.qr; });
-
-function resize() {
-  DPR = window.devicePixelRatio || 1;
-  W = window.innerWidth; H = window.innerHeight;
-  for (const c of [bgCanvas, baseCanvas, fxCanvas]) {
-    c.width = W * DPR; c.height = H * DPR;
-    c.style.width = W + 'px'; c.style.height = H + 'px';
-    c.getContext('2d').setTransform(DPR, 0, 0, DPR, 0, 0);
-  }
-  generateShapePoints();
-  rebuildSlotsAndRedraw();
-}
-window.addEventListener('resize', resize);
-
-function animateBg() {
-  bgCtx.clearRect(0, 0, W, H);
-  bgCtx.lineWidth = 2;
-  
-  for(let i=0; i<netNodes.length; i++) {
-    let n = netNodes[i];
-    n.x += n.vx; n.y += n.vy;
-    if(n.x < 0 || n.x > 1) n.vx *= -1;
-    if(n.y < 0 || n.y > 1) n.vy *= -1;
-    
-    let px = n.x * W, py = n.y * H;
-    bgCtx.fillStyle = '#00ffcc';
-    bgCtx.shadowColor = 'rgba(0, 255, 204, 0.8)';
-    bgCtx.shadowBlur = 6;
-    bgCtx.beginPath(); bgCtx.arc(px, py, 3, 0, Math.PI*2); bgCtx.fill();
-    bgCtx.shadowBlur = 0;
-    
-    for(let j=i+1; j<netNodes.length; j++) {
-      let n2 = netNodes[j];
-      let p2x = n2.x * W, p2y = n2.y * H;
-      let dist = Math.hypot(px - p2x, py - p2y);
-      if(dist < 180) {
-        bgCtx.strokeStyle = `rgba(0, 255, 204, ${0.35 * (1 - dist/180)})`;
-        bgCtx.beginPath(); bgCtx.moveTo(px, py); bgCtx.lineTo(p2x, p2y); bgCtx.stroke();
-      }
-    }
-  }
-  requestAnimationFrame(animateBg);
-}
-requestAnimationFrame(animateBg);
-
-function buildSlots(targetCount = 50) {
+  L = { fontPx: Math.min(H * 0.88, W * 0.72), ox: W / 2 - W * 0.035, oy: H / 2 + H * 0.04 };
   const off = document.createElement('canvas'); off.width = W; off.height = H;
-  const octx = off.getContext('2d');
-  const fontPx = Math.min(H * 0.88, W * 0.72);
-  
-  octx.save();
-  octx.translate((W / 2) - (W * 0.035), (H / 2) + (H * 0.04));
-  octx.scale(1.35, 1.0); 
-  octx.font = `bold ${fontPx}px Arial, sans-serif`;
-  octx.textAlign = 'center'; octx.textBaseline = 'middle'; octx.fillStyle = '#fff';
-  octx.fillText(SHAPE_TEXT, 0, 0);
-  octx.restore();
+  const o = off.getContext('2d'); o.fillStyle = '#fff'; shapeText(o, false);
+  mask = o.getImageData(0, 0, W, H).data;
 
-  const img = octx.getImageData(0, 0, W, H).data;
-  let cellSize = 30;
-  if (targetCount > 500) cellSize = 14;
-  else if (targetCount > 300) cellSize = 16;
-  else if (targetCount > 150) cellSize = 20;
-  else if (targetCount > 70) cellSize = 26;
-  
-  cellSize = Math.max(10, Math.floor(cellSize));
-  const rawPoints = [];
-
-  for (let y = cellSize / 2; y < H; y += cellSize) {
-    for (let x = cellSize / 2; x < W; x += cellSize) {
-      if (img[(Math.floor(y) * W + Math.floor(x)) * 4 + 3] > 128) {
-        rawPoints.push({ x, y });
-      }
-    }
+  let x0 = W, x1 = 0, y0 = H, y1 = 0;
+  for (let y = 0; y < H; y += 4) for (let x = 0; x < W; x += 4) {
+    if (mask[(y * W + x) * 4 + 3] > 128) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
+  L.cx = x1 > x0 ? (x0 + x1) / 2 : W / 2;      // centre of the 80 = the gap between the digits
+  L.cy = y1 > y0 ? (y0 + y1) / 2 : H / 2;
+  L.presPx = Math.min(W * 0.075, 96);
+  L.rw = Math.min(W * 0.17, 340);               // reserved half-width and half-height
+  L.rh = L.presPx * 0.8;
 
-  if (targetCount > rawPoints.length) {
-    const marginGridStep = 45;
-    for (let y = 60; y < H - 60; y += marginGridStep) {
-      for (let x = 60; x < W - 60; x += marginGridStep) {
-        const inHud = (x < 320 && y < 140);
-        const inQr = (x > W - 320 && y < 320);
-        const inCenterCore = img[(Math.floor(y) * W + Math.floor(x)) * 4 + 3] > 128;
-        
-        if (!inHud && !inQr && !inCenterCore) {
-          rawPoints.push({ 
-            x: x + (Math.random() * 20 - 10), 
-            y: y + (Math.random() * 20 - 10) 
-          });
-        }
-      }
-    }
+  const cand = [];
+  for (let y = 8; y < H; y += 12) for (let x = 8; x < W; x += 12) {
+    if (mask[(y * W + x) * 4 + 3] <= 128 || inReserved(x, y, 10)) continue;
+    if (x < 330 && y > H - 150) continue;       // keep clear of the counter
+    if (x > W - 340 && y < 400) continue;       // ...and the QR code
+    cand.push({ x, y });
   }
+  slots = orderSlots(cand, 900); slotUsed = new Array(slots.length).fill(false); slotCursor = 0;
 
-  const result = [];
-  
-  // Dynamic padding to prevent overlapping when node count is low and text is large
-  let minSpacing = 26;
-  if (targetCount <= 20) minSpacing = 95;
-  else if (targetCount <= 50) minSpacing = 65;
-  else if (targetCount > 400) minSpacing = 14;
-  else if (targetCount > 200) minSpacing = 18;
-
-  for (let pt of rawPoints) {
-    let tooClose = false;
-    for (let existing of result) {
-      if (Math.hypot(pt.x - existing.x, pt.y - existing.y) < minSpacing) {
-        tooClose = true;
-        break;
-      }
-    }
-    if (!tooClose) result.push(pt);
+  shapePts = {};                                // outlines the fireworks draw
+  const s = document.createElement('canvas'); s.width = 400; s.height = 200;
+  const g = s.getContext('2d');
+  for (const word of SHOW) {
+    g.clearRect(0, 0, 400, 200); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `700 ${Math.min(W * 0.12, 85)}px ${SERIF}`; g.fillText(word, 200, 100);
+    const px = g.getImageData(0, 0, 400, 200).data, pts = [];
+    for (let y = 0; y < 200; y += 3) for (let x = 0; x < 400; x += 3) if (px[(y * 400 + x) * 4 + 3] > 128) pts.push({ dx: x - 200, dy: y - 100 });
+    shapePts[word] = pts;
   }
-
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  return result;
 }
 
-function getTargetFontSize(totalCount) {
-  if (totalCount <= 5) return Math.min(W * 0.035, 45);
-  if (totalCount <= 15) return Math.min(W * 0.026, 34);
-  if (totalCount <= 35) return Math.min(W * 0.020, 26);
-  if (totalCount <= 70) return Math.min(W * 0.015, 20);
-  if (totalCount <= 120) return Math.min(W * 0.011, 15);
-  if (totalCount <= 200) return Math.min(W * 0.009, 12);
-  if (totalCount <= 350) return Math.min(W * 0.0075, 10);
-  if (totalCount <= 550) return Math.min(W * 0.006, 8.5);
+/* ---------------- words ---------------- */
+const words = new Map();
+let president = null, curFont = 0, dirty = false;
+
+function tierFont(n) {   // fewer names = larger type; steps down as the wall fills
+  if (n <= 5) return Math.min(W * 0.04, 56);
+  if (n <= 15) return Math.min(W * 0.028, 38);
+  if (n <= 35) return Math.min(W * 0.02, 27);
+  if (n <= 70) return Math.min(W * 0.015, 20);
+  if (n <= 120) return Math.min(W * 0.011, 15);
+  if (n <= 200) return Math.min(W * 0.009, 12);
+  if (n <= 350) return Math.min(W * 0.0075, 10);
+  if (n <= 550) return Math.min(W * 0.006, 8.5);
   return Math.min(W * 0.0048, 7);
 }
+function measure(name, featured) {
+  mctx.font = featured ? `700 100px ${SERIF}` : `600 100px ${SANS}`;
+  return mctx.measureText(name).width / 100;
+}
+function tint(name) { let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return TINTS[h % TINTS.length]; }
 
-function checkIsPresident(name, featured) {
-  if (featured === true || featured === 'true' || featured === 1) return true;
+function collides(x, y, hw, hh, self) {
+  if (Math.abs(x - L.cx) < hw + L.rw + 6 && Math.abs(y - L.cy) < hh + L.rh + 6) return true;
+  for (const o of words.values()) {
+    if (o === self || o.featured || o.x === undefined) continue;
+    if (Math.abs(x - o.x) < hw + (o.unitW * o.fontPx) / 2 + 4 && Math.abs(y - o.y) < hh + o.fontPx * 0.62 + 2) return true;
+  }
   return false;
 }
-
-function rebuildSlotsAndRedraw() {
-  slots = buildSlots(placed.size); 
-  slotIndex = 0;
-  const entries = Array.from(placed.values());
-  placed.clear();
-  baseCtx.clearRect(0, 0, W, H);
-  drawIdleOutline();
-  for (const w of entries) {
-    placed.set(w.id, w);
-    stampWord(baseCtx, w, 1);
+function fitsShape(x, y, hw) {   // is the whole name inside the strokes of the 80?
+  for (const dx of [-hw * 0.85, 0, hw * 0.85]) {
+    const px = Math.round(x + dx);
+    if (px < 0 || px >= W || mask[(y * W + px) * 4 + 3] <= 128) return false;
   }
-  counterEl.textContent = placed.size;
+  return true;
+}
+function pickSlot(w) {
+  const hw = (w.unitW * w.fontPx) / 2 + 4, hh = w.fontPx * 0.62 + 2;
+  while (slotCursor < slots.length && slotUsed[slotCursor]) slotCursor++;
+  let free = -1, fit = -1, seen = 0;
+  for (let i = slotCursor; i < slots.length && seen < 90; i++) {
+    if (slotUsed[i]) continue;
+    seen++;
+    if (collides(slots[i].x, slots[i].y, hw, hh, w)) continue;
+    if (free < 0) free = i;
+    if (fitsShape(slots[i].x, slots[i].y, hw)) { fit = i; break; }
+  }
+  const i = fit >= 0 ? fit : free >= 0 ? free : slotCursor;
+  if (i >= slots.length) {      // wall is completely full: reuse a spot rather than drop the name
+    const s = slots[Math.floor(Math.random() * slots.length)] || { x: W / 2, y: H / 2 };
+    w.slot = -1; w.x = s.x; w.y = s.y; return;
+  }
+  slotUsed[i] = true; w.slot = i; w.x = slots[i].x; w.y = slots[i].y;
+}
+function setPresident(w) {      // the reserved spot: always the middle of the 80
+  if (w.slot >= 0) slotUsed[w.slot] = false;
+  w.featured = true; w.slot = -1; w.rot = 0; w.color = GOLD;
+  w.unitW = measure(w.name, true);
+  w.fontPx = Math.min(L.presPx, (L.rw * 2) / w.unitW);
+  w.x = L.cx; w.y = L.cy; president = w;
+}
+function addWord(e, animate, delay) {
+  if (words.has(e.id)) return null;
+  const w = { id: e.id, name: e.name, featured: false, pending: false, slot: -1, rot: 0 };
+  words.set(e.id, w);
+  if (e.featured) { setPresident(w); w.pending = animate; return w; }
+  w.unitW = measure(w.name, false); w.color = tint(w.name); w.rot = (rnd(-4, 4) * Math.PI) / 180;
+  const f = tierFont(words.size - (president ? 1 : 0));
+  if (f !== curFont) { curFont = f; for (const o of words.values()) if (!o.featured) o.fontPx = f; dirty = true; }
+  w.fontPx = f; pickSlot(w); w.pending = animate;
+  if (animate) packets.push(new Packet(w, delay || 0));
+  return w;
+}
+function relayout() {           // first load, and any time the window size changes
+  layout();
+  const list = [...words.values()], regular = list.filter((w) => !w.featured);
+  curFont = regular.length ? tierFont(regular.length) : 0; president = null;
+  for (const w of list) { w.x = undefined; w.slot = -1; }
+  for (const w of list) if (w.featured) setPresident(w);
+  for (const w of regular) { w.fontPx = curFont; pickSlot(w); }
+  redraw();
 }
 
-function drawIdleOutline() {
-  baseCtx.save();
-  const fontPx = Math.min(H * 0.88, W * 0.72);
-  baseCtx.translate((W / 2) - (W * 0.035), (H / 2) + (H * 0.04));
-  baseCtx.scale(1.35, 1.0); 
-  baseCtx.font = `bold ${fontPx}px Arial, sans-serif`;
-  baseCtx.textAlign = 'center'; baseCtx.textBaseline = 'middle';
-  baseCtx.strokeStyle = 'rgba(0, 255, 204, 0.12)';
-  baseCtx.lineWidth = 3;
-  baseCtx.shadowColor = 'rgba(0, 255, 204, 0.6)';
-  baseCtx.shadowBlur = 15;
-  baseCtx.strokeText(SHAPE_TEXT, 0, 0);
-  baseCtx.restore();
-}
-
-function pickColor(name) {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-  return PALETTE[hash % PALETTE.length];
-}
-
-function updateAllFontSizesExcept(excludeId) {
-  const targetFont = getTargetFontSize(placed.size);
-  baseCtx.clearRect(0, 0, W, H);
-  drawIdleOutline();
-  for (const w of placed.values()) {
-    if (w.id === excludeId) continue;
-    if (!w.featured) w.fontPx = targetFont;
-    stampWord(baseCtx, w, 1);
-  }
-}
-
-function assignAndDraw(id, name, featured, immediate) {
-  if (placed.has(id)) return;
-
-  if (slots.length === 0 || slotIndex >= slots.length || placed.size >= slots.length) {
-    slots = buildSlots(placed.size + 1);
-    slotIndex = 0;
-  }
-
-  const isPres = checkIsPresident(name, featured);
-  const slot = slots[slotIndex % slots.length];
-  slotIndex++;
-
-  let targetX = slot.x;
-  let targetY = slot.y;
-  let fontPx = getTargetFontSize(placed.size + 1);
-
-  if (isPres) {
-    targetX = W / 2;
-    targetY = H / 2; // Dead-center optical alignment
-    fontPx = Math.max(64, Math.min(W * 0.08, 96)); // Large, commanding scale
-  }
-
-  const wordObj = { id, name, x: targetX, y: targetY, rot: isPres ? 0 : (Math.random() * 8 - 4) * (Math.PI / 180), color: isPres ? FEATURED_COLOR : pickColor(name), fontPx, featured: isPres };
-  placed.set(id, wordObj); 
-  counterEl.textContent = placed.size;
-
-  if (immediate) {
-    stampWord(baseCtx, wordObj, 1);
-  } else {
-    updateAllFontSizesExcept(id);
-    incomingPackets.push(new IncomingPacket(wordObj));
-    ensureLoop();
-  }
-}
-
-function stampWord(ctx, w, scale) {
-  ctx.save(); ctx.translate(w.x, w.y); ctx.rotate(w.rot); ctx.scale(scale, scale);
+/* ---------------- drawing ---------------- */
+function stamp(ctx, w) {
+  ctx.save(); ctx.translate(w.x, w.y); if (w.rot) ctx.rotate(w.rot);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (w.featured) {
-    ctx.font = `800 ${w.fontPx}px Arial, sans-serif`;
-    ctx.shadowColor = 'rgba(242, 193, 78, 1)'; ctx.shadowBlur = 35; ctx.fillStyle = FEATURED_COLOR;
-  } else {
-    ctx.font = `700 ${w.fontPx}px Arial, sans-serif`;
-    ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 6; ctx.fillStyle = w.color;
-  }
+    ctx.font = `700 ${w.fontPx}px ${SERIF}`; ctx.fillStyle = GOLD; ctx.shadowColor = 'rgba(233,185,73,.55)'; ctx.shadowBlur = 24;
+  } else { ctx.font = `600 ${w.fontPx}px ${SANS}`; ctx.fillStyle = w.color; }
   ctx.fillText(w.name, 0, 0); ctx.restore();
 }
-
-function easeOutBack(t) { const c1 = 1.70158; return 1 + (c1 + 1) * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
-function easeInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
-
-function loop(now) {
-  fxCtx.clearRect(0, 0, W, H);
-  let stillActive = false;
-
-  for (const w of placed.values()) {
-    if (w.featured) {
-      if (Math.random() < 0.25) {
-        sparklers.push(new Sparkle(w.x, w.y, 80));
-      }
-    }
+function redraw() {
+  bctx.clearRect(0, 0, W, H);
+  bctx.save(); bctx.strokeStyle = 'rgba(243,234,215,.16)'; bctx.lineWidth = 2; shapeText(bctx, true);
+  if (SHOW_RESERVED_OUTLINE && !president) {
+    bctx.strokeStyle = 'rgba(233,185,73,.45)'; bctx.setLineDash([8, 8]);
+    bctx.strokeRect(L.cx - L.rw, L.cy - L.rh, L.rw * 2, L.rh * 2);
   }
-
-  if (titleAnim) {
-    if (Math.random() < 0.7) {
-      titleStardust.push(new TitleStardust());
-    }
-  }
-
-  for (let i = incomingPackets.length - 1; i >= 0; i--) {
-    let p = incomingPackets[i];
-    p.update();
-    p.draw();
-    if (!p.alive) incomingPackets.splice(i, 1);
-    else stillActive = true;
-  }
-
-  if (dimAlpha > 0) {
-    fxCtx.save(); fxCtx.fillStyle = `rgba(4,9,20,${dimAlpha})`; fxCtx.fillRect(0, 0, W, H); fxCtx.restore();
-  }
-
-  if (zoomAnim) {
-    const elapsed = now - zoomAnim.start;
-    if (elapsed < ZOOM_IN_MS) {
-      dimAlpha = Math.min(0.7, (elapsed / ZOOM_IN_MS) * 0.7);
-      drawZoomName(zoomAnim, easeOutBack(Math.min(1, elapsed / ZOOM_IN_MS)), 1); 
-      if (Math.random() < 0.6) sparklers.push(new Sparkle(W / 2, H * 0.46, 220));
-      stillActive = true;
-    } else if (elapsed < ZOOM_IN_MS + ZOOM_HOLD_MS) {
-      dimAlpha = 0.7; 
-      drawZoomName(zoomAnim, 1, 1); 
-      if (Math.random() < 0.8) sparklers.push(new Sparkle(W / 2, H * 0.46, 220));
-      stillActive = true;
-    } else if (elapsed < ZOOM_IN_MS + ZOOM_HOLD_MS + ZOOM_OUT_MS) {
-      const eased = easeInOutCubic((elapsed - ZOOM_IN_MS - ZOOM_HOLD_MS) / ZOOM_OUT_MS);
-      dimAlpha = 0.7 * (1 - eased); 
-      drawZoomName(zoomAnim, 1, 1 - eased); 
-      stillActive = true;
-    } else { 
-      dimAlpha = 0; 
-      for (const w of placed.values()) {
-        if (w.featured) stampWord(baseCtx, w, 1);
-      }
-      zoomAnim = null; 
-    }
-  }
-
-  for (let i = sparklers.length - 1; i >= 0; i--) {
-    sparklers[i].update();
-    sparklers[i].draw();
-    if (sparklers[i].alpha <= 0) sparklers.splice(i, 1);
-  }
-  if (sparklers.length > 0) stillActive = true;
-
-  for (let i = titleStardust.length - 1; i >= 0; i--) {
-    titleStardust[i].update();
-    titleStardust[i].draw();
-    if (titleStardust[i].alpha <= 0) titleStardust.splice(i, 1);
-  }
-  if (titleStardust.length > 0) stillActive = true;
-
-  if (titleAnim) {
-    const elapsed = now - titleAnim.start;
-    dimAlpha = Math.max(dimAlpha, 0.85);
-    
-    fireworkTimer++;
-    if (fireworkTimer % 75 === 0) {
-      const currentWord = FIREWORK_WORDS[sequenceIndex % FIREWORK_WORDS.length];
-      fireworks.push(new Firework(currentWord));
-      sequenceIndex++;
-    }
-
-    drawTitle(easeOutBack(Math.min(1, elapsed / TITLE_IN_MS)));
-    stillActive = true;
-  } else {
-    fireworkTimer = 0;
-    sequenceIndex = 0;
-    titleStardust = [];
-  }
-
-  for (let i = fireworks.length - 1; i >= 0; i--) {
-    fireworks[i].update(); fireworks[i].draw();
-    if (!fireworks[i].alive) fireworks.splice(i, 1);
-  }
-  for (let i = particles.length - 1; i >= 0; i--) {
-    particles[i].update(); particles[i].draw();
-    if (particles[i].alpha <= 0) particles[i].alpha = 0;
-  }
-
-  requestAnimationFrame(loop);
+  bctx.restore();
+  for (const w of words.values()) if (!w.pending) stamp(bctx, w);
+  $('counter').textContent = words.size;
+}
+function flush(w) {
+  $('counter').textContent = words.size;
+  if (dirty) { dirty = false; redraw(); } else if (w && !w.pending) stamp(bctx, w);
+  kick();
 }
 
-function ensureLoop() { if (!loopRunning) { loopRunning = true; requestAnimationFrame(loop); } }
+/* ---------------- effects (all drawn on the top canvas, only while something moves) ---------------- */
+let packets = [], sparks = [], rockets = [], bits = [];
+let zoom = null, title = null, dim = 0, nextRocket = 0, rocketIdx = 0, raf = 0;
+const logo = new Image(); logo.onload = () => { if (title) kick(); }; logo.src = './tam-logo.png';
 
-function drawZoomName(anim, growT, shrinkT) {
-  const bigFontPx = Math.min(H * 0.18, W * 0.10);
-  const start = { x: W / 2, y: H / 2, fontPx: bigFontPx * 0.15 }, big = { x: W / 2, y: H * 0.46, fontPx: bigFontPx };
-  const end = { x: anim.targetSlot.x, y: anim.targetSlot.y, fontPx: anim.targetFontPx };
-  let x = shrinkT === 1 ? start.x + (big.x - start.x) * growT : big.x + (end.x - big.x) * (1 - shrinkT);
-  let y = shrinkT === 1 ? start.y + (big.y - start.y) * growT : big.y + (end.y - big.y) * (1 - shrinkT);
-  let fontPx = shrinkT === 1 ? start.fontPx + (big.fontPx - start.fontPx) * growT : big.fontPx + (end.fontPx - big.fontPx) * (1 - shrinkT);
+const sprites = {};     // one pre-blurred dot per colour, reused by every spark
+function glow(c) {
+  if (sprites[c]) return sprites[c];
+  const s = document.createElement('canvas'); s.width = s.height = 48;
+  const g = s.getContext('2d'); g.fillStyle = c; g.shadowColor = c; g.shadowBlur = 12;
+  g.beginPath(); g.arc(24, 24, 5, 0, 7); g.fill();
+  return (sprites[c] = s);
+}
+class Spark {
+  constructor(x, y, vx, vy, size, color, decay) { Object.assign(this, { x, y, vx, vy, size, color, decay, a: 1 }); }
+  step() { this.x += this.vx; this.y += this.vy; this.a -= this.decay; return this.a > 0; }
+  draw() { const s = this.size * 5; fctx.globalAlpha = this.a; fctx.drawImage(glow(this.color), this.x - s / 2, this.y - s / 2, s, s); }
+}
+const twinkle = (cx, cy, hw, hh) => sparks.push(new Spark(cx + rnd(-hw, hw), cy + rnd(-hh, hh), rnd(-.7, .7), rnd(-.9, .3), rnd(1, 3.5), pick(SPARK), rnd(.012, .035)));
+const dust = () => sparks.push(new Spark(rnd(0, W), H + 20, rnd(-.6, .6), -rnd(1.2, 3.7), rnd(1, 3.5), pick(SPARK), rnd(.004, .012)));
 
-  fxCtx.save(); fxCtx.translate(x, y);
-  fxCtx.font = `800 ${fontPx}px Arial, sans-serif`;
-  fxCtx.textAlign = 'center'; fxCtx.textBaseline = 'middle';
-  fxCtx.shadowColor = 'rgba(242, 193, 78, 1)'; fxCtx.shadowBlur = 45;
-  fxCtx.fillStyle = FEATURED_COLOR; fxCtx.fillText(anim.name, 0, 0); fxCtx.restore();
+class Packet {          // a name travelling down onto the wall
+  constructor(w, delay) { this.w = w; this.t0 = performance.now() + delay; this.x0 = w.x + rnd(-80, 80); this.trail = []; this.landed = 0; }
+  step(now) {
+    if (!words.has(this.w.id)) return false;
+    if (now < this.t0) return true;
+    const t = Math.min(1, (now - this.t0) / 1100), e = 1 - Math.pow(1 - t, 3);
+    this.x = this.x0 + (this.w.x - this.x0) * e; this.y = -60 + (this.w.y + 60) * e;
+    if (t < 1) { this.trail.push(this.x, this.y); if (this.trail.length > 48) this.trail.splice(0, 2); }
+    else if (!this.landed) { this.landed = now; this.w.pending = false; stamp(bctx, this.w); blip(); }
+    return !this.landed || now - this.landed < 300;
+  }
+  draw(now) {
+    if (now < this.t0) return;
+    const a = this.landed ? 1 - (now - this.landed) / 300 : 1, tr = this.trail;
+    if (tr.length > 3) {
+      fctx.globalAlpha = 0.5 * a; fctx.strokeStyle = GOLD; fctx.lineWidth = 2; fctx.beginPath(); fctx.moveTo(tr[0], tr[1]);
+      for (let i = 2; i < tr.length; i += 2) fctx.lineTo(tr[i], tr[i + 1]);
+      fctx.stroke();
+    }
+    if (!this.landed) {
+      fctx.globalAlpha = 1; fctx.save(); fctx.translate(this.x, this.y); fctx.textAlign = 'center'; fctx.textBaseline = 'middle';
+      fctx.font = `600 ${this.w.fontPx * 1.1}px ${SANS}`; fctx.fillStyle = IVORY; fctx.fillText(this.w.name, 0, 0); fctx.restore();
+    }
+  }
+}
+class Rocket {
+  constructor(word) { this.word = word; this.x = rnd(W * .175, W * .825); this.y = H; this.ty = rnd(H * .15, H * .5); this.v = rnd(8, 11); this.c = pick(SPARK); }
+  step() { this.y -= this.v; if (this.y <= this.ty) { this.explode(); return false; } return true; }
+  draw() { fctx.globalAlpha = 1; fctx.fillStyle = this.c; fctx.fillRect(this.x - 1.5, this.y - 1.5, 3, 6); }
+  explode() {
+    boom();
+    const pts = shapePts[this.word] || [], n = Math.min(pts.length, 220), step = pts.length / (n || 1);
+    for (let i = 0; i < n; i++) { const p = pts[Math.floor(i * step)]; bits.push(new Bit(this.x, this.y, this.x + p.dx, this.y + p.dy, this.c)); }
+  }
+}
+class Bit {             // one dot of a firework word: bursts out, then pulls into letter shape
+  constructor(x, y, tx, ty, c) { const a = rnd(0, 6.283), s = rnd(2, 9); Object.assign(this, { x, y, tx, ty, c, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a: 1, t: 0 }); }
+  step() {
+    this.t++;
+    if (this.t <= 18) { this.x += this.vx; this.y += this.vy; this.vx *= .88; this.vy *= .88; }
+    else { this.x += (this.tx - this.x) * .12; this.y += (this.ty - this.y) * .12; if (this.t > 110) this.a -= .025; }
+    return this.a > 0;
+  }
+  draw() { fctx.globalAlpha = this.a; fctx.fillStyle = this.c; fctx.fillRect(this.x - 1.2, this.y - 1.2, 2.6, 2.6); }
 }
 
-function drawTitle(t) {
-  fxCtx.save(); fxCtx.globalAlpha = Math.min(1, t + 0.15);
-  fxCtx.textAlign = 'center'; fxCtx.textBaseline = 'middle';
-  
-  const auraGrad = fxCtx.createRadialGradient(W / 2, H * 0.45, 20, W / 2, H * 0.45, 380);
-  auraGrad.addColorStop(0, 'rgba(242, 193, 78, 0.22)');
-  auraGrad.addColorStop(0.5, 'rgba(0, 255, 204, 0.08)');
-  auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  fxCtx.fillStyle = auraGrad;
-  fxCtx.beginPath(); fxCtx.arc(W / 2, H * 0.45, 380, 0, Math.PI * 2); fxCtx.fill();
-
-  if (tamLogo.complete && tamLogo.naturalWidth > 0) {
-    const maxLogoW = Math.min(W * 0.4, 380), aspect = tamLogo.naturalHeight / tamLogo.naturalWidth;
-    const logoW = maxLogoW * t, logoH = (maxLogoW * aspect) * t, logoY = H * 0.25;
-    const pad = 12 * t;
-    
-    fxCtx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-    if (fxCtx.roundRect) {
-      fxCtx.beginPath(); fxCtx.roundRect(W / 2 - logoW / 2 - pad, logoY - logoH / 2 - pad, logoW + pad * 2, logoH + pad * 2, 10); fxCtx.fill();
-    } else fxCtx.fillRect(W / 2 - logoW / 2 - pad, logoY - logoH / 2 - pad, logoW + pad * 2, logoH + pad * 2);
-    fxCtx.drawImage(tamLogo, W / 2 - logoW / 2, logoY - logoH / 2, logoW, logoH);
+function zoomPose(now) {
+  const w = zoom.w, e = now - zoom.t0;
+  const bigPx = Math.min(H * .18, W * .1, (W * .86) / w.unitW);
+  const from = { x: L.cx, y: L.cy, px: bigPx * .15 }, big = { x: W / 2, y: H * .46, px: bigPx }, to = { x: L.cx, y: L.cy, px: w.fontPx };
+  let a = big, b = big, k = 0;
+  if (e < ZOOM_IN) { a = from; k = easeOutBack(e / ZOOM_IN); dim = .7 * (e / ZOOM_IN); }
+  else if (e < ZOOM_IN + ZOOM_HOLD) { dim = .7; }
+  else if (e < ZOOM_IN + ZOOM_HOLD + ZOOM_OUT) { const t = (e - ZOOM_IN - ZOOM_HOLD) / ZOOM_OUT; b = to; k = easeInOut(t); dim = .7 * (1 - t); }
+  else { dim = 0; zoom = null; w.pending = false; redraw(); return null; }
+  return { name: w.name, w, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, px: a.px + (b.px - a.px) * k };
+}
+function drawTitle(now) {
+  const t = easeOutBack(Math.min(1, (now - title.t0) / TITLE_IN)), cx = W / 2;
+  fctx.save(); fctx.globalAlpha = Math.min(1, t + .15);
+  const g = fctx.createRadialGradient(cx, H * .45, 20, cx, H * .45, 380);
+  g.addColorStop(0, 'rgba(233,185,73,.20)'); g.addColorStop(1, 'rgba(233,185,73,0)');
+  fctx.fillStyle = g; fctx.fillRect(cx - 380, H * .45 - 380, 760, 760);
+  if (logo.complete && logo.naturalWidth) {
+    const mw = Math.min(W * .4, 380), lw = mw * t, lh = (mw * logo.naturalHeight / logo.naturalWidth) * t, ly = H * .25, p = 12 * t;
+    fctx.fillStyle = 'rgba(243,234,215,.95)'; fctx.beginPath();
+    if (fctx.roundRect) fctx.roundRect(cx - lw / 2 - p, ly - lh / 2 - p, lw + 2 * p, lh + 2 * p, 8); else fctx.rect(cx - lw / 2 - p, ly - lh / 2 - p, lw + 2 * p, lh + 2 * p);
+    fctx.fill(); fctx.drawImage(logo, cx - lw / 2, ly - lh / 2, lw, lh);
   }
-
-  const size1 = (Math.min(H * 0.08, W * 0.055)) * (0.2 + 0.8 * t);
-  fxCtx.fillStyle = '#ffffff'; fxCtx.font = `600 ${size1}px Arial, sans-serif`; fxCtx.fillText(TITLE_LINE1, W / 2, H * 0.52);
-  fxCtx.fillStyle = FEATURED_COLOR; fxCtx.font = `800 ${size1 * 1.4}px Arial, sans-serif`;
-  fxCtx.shadowColor = FEATURED_COLOR; fxCtx.shadowBlur = 25; fxCtx.fillText(TITLE_LINE2, W / 2, H * 0.64);
-  fxCtx.restore();
+  fctx.textAlign = 'center'; fctx.textBaseline = 'middle';
+  const s = Math.min(H * .08, W * .055) * (.2 + .8 * t);
+  fctx.fillStyle = IVORY; fctx.font = `600 ${s}px ${SERIF}`; fctx.fillText(TITLE[0], cx, H * .52);
+  fctx.fillStyle = GOLD; fctx.font = `700 ${s * 1.4}px ${SERIF}`; fctx.fillText(TITLE[1], cx, H * .64);
+  fctx.restore();
 }
 
-const source = new EventSource('/api/events');
-source.addEventListener('sync', (e) => {
-  const data = JSON.parse(e.data); placed.clear(); slotIndex = 0;
-  slots = buildSlots(data.names.length);
-  baseCtx.clearRect(0, 0, W, H); drawIdleOutline();
-  for (const n of data.names) if (!n.hidden) assignAndDraw(n.id, n.name, n.featured, true);
-  if (data.sceneState.state === 'title') {
-    titleAnim = { start: performance.now() };
-    startTitleBGM();
-  } else if (data.sceneState.state === 'collecting') { 
-    titleAnim = null; 
-    stopTitleBGM();
-    zoomAnim = null; 
-    dimAlpha = 0; 
-  }
-  ensureLoop();
-});
-source.addEventListener('name:new', (e) => assignAndDraw(JSON.parse(e.data).id, JSON.parse(e.data).name, JSON.parse(e.data).featured, false));
-source.addEventListener('names:batch', (e) => {
-  const batch = JSON.parse(e.data);
-  for (const n of batch) {
-    if (!n.hidden) assignAndDraw(n.id, n.name, n.featured, false);
-  }
-});
-source.addEventListener('name:deleted', (e) => { 
-  const id = JSON.parse(e.data).id;
-  placed.delete(id); 
-  counterEl.textContent = placed.size;
-  rebuildSlotsAndRedraw(); 
-});
-source.addEventListener('name:reset', () => { 
-  placed.clear(); 
-  slotIndex = 0; 
-  titleAnim = null; 
-  stopTitleBGM();
-  zoomAnim = null; 
-  dimAlpha = 0; 
-  counterEl.textContent = '0'; 
-  slots = buildSlots(1); 
-  baseCtx.clearRect(0, 0, W, H); 
-  drawIdleOutline(); 
-});
+function frame(now) {
+  raf = 0;
+  fctx.clearRect(0, 0, W, H); fctx.globalAlpha = 1;
+  packets = packets.filter((p) => p.step(now)); packets.forEach((p) => p.draw(now)); fctx.globalAlpha = 1;
 
-source.addEventListener('scene:change', (e) => {
-  const scene = JSON.parse(e.data);
-  if (scene.state === 'collecting') {
-    titleAnim = null;
-    stopTitleBGM();
-    zoomAnim = null;
-    dimAlpha = 0;
-    fxCtx.clearRect(0, 0, W, H);
-    fireworks = [];
-    particles = [];
-    incomingPackets = [];
-    titleStardust = [];
-  } else if (scene.state === 'zoom') { 
-    zoomAnim = { name: scene.payload.name, targetSlot: { x: W / 2, y: H / 2 }, targetFontPx: 85, start: performance.now() }; 
-    ensureLoop(); 
-  } else if (scene.state === 'title') { 
-    titleAnim = { start: performance.now() }; 
-    startTitleBGM();
-    ensureLoop(); 
+  const pose = zoom ? zoomPose(now) : null;
+  if (title) dim = Math.max(dim, .86);
+  if (dim > 0) { fctx.fillStyle = `rgba(${INK},${dim})`; fctx.fillRect(0, 0, W, H); }
+  if (title) {
+    drawTitle(now);
+    if (now >= nextRocket) { rockets.push(new Rocket(SHOW[rocketIdx++ % SHOW.length])); nextRocket = now + 1250; }
+    if (Math.random() < .7) dust();
   }
-});
+  if (pose) {
+    fctx.save(); fctx.translate(pose.x, pose.y); fctx.font = `700 ${pose.px}px ${SERIF}`; fctx.textAlign = 'center'; fctx.textBaseline = 'middle';
+    fctx.fillStyle = GOLD; fctx.shadowColor = 'rgba(233,185,73,.6)'; fctx.shadowBlur = 30; fctx.fillText(pose.name, 0, 0); fctx.restore();
+    if (Math.random() < .6) twinkle(pose.x, pose.y, (pose.w.unitW * pose.px) / 2, pose.px * .5);
+  } else if (president && !president.pending && Math.random() < .12) {
+    twinkle(president.x, president.y, (president.unitW * president.fontPx) / 2, president.fontPx * .5);
+  }
 
-resize();
-ensureLoop();
+  sparks = sparks.filter((s) => s.step()); sparks.forEach((s) => s.draw()); fctx.globalAlpha = 1;
+  rockets = rockets.filter((r) => r.step()); rockets.forEach((r) => r.draw());
+  bits = bits.filter((b) => b.step()); bits.forEach((b) => b.draw()); fctx.globalAlpha = 1;
+
+  // keep animating only while there is something to animate
+  if (packets.length || sparks.length || rockets.length || bits.length || zoom || title || (president && !president.pending)) kick();
+}
+function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+
+/* ---------------- scenes ---------------- */
+function startZoom(name) {
+  const w = [...words.values()].find((x) => x.featured && x.name.toLowerCase() === name.toLowerCase()) || president;
+  if (!w) return;
+  w.pending = true; redraw(); zoom = { w, t0: performance.now() }; kick();
+}
+function leaveShow() {          // back to the plain wall
+  title = null; zoom = null; dim = 0; stopFanfare();
+  rockets = []; bits = []; sparks = [];
+  if (president) president.pending = false;
+  fctx.clearRect(0, 0, W, H); redraw(); kick();
+}
+function applyScene(s, fromSync) {
+  if (s.state === 'title') {
+    if (!title) { title = { t0: performance.now() }; nextRocket = title.t0 + 600; rocketIdx = 0; startFanfare(); }
+    kick();
+  } else if (s.state === 'zoom') {
+    if (!fromSync && s.payload && s.payload.name) startZoom(s.payload.name);
+  } else if (title || zoom) leaveShow();
+}
+function guard(w) {             // if the reveal never arrives, show the name anyway
+  setTimeout(() => { if (w.pending && !zoom && words.has(w.id)) { w.pending = false; redraw(); } }, 6000);
+}
+function clearAll() {
+  words.clear(); president = null; packets = []; slotUsed.fill(false); slotCursor = 0; curFont = 0; dirty = false;
+}
+
+/* ---------------- live connection ---------------- */
+function connect() {
+  const es = new EventSource('/api/events');
+  es.addEventListener('sync', (e) => {
+    const d = JSON.parse(e.data);
+    clearAll();
+    d.names.forEach((n) => addWord(n, false));
+    dirty = false; redraw(); applyScene(d.sceneState, true); kick();
+  });
+  es.addEventListener('name:new', (e) => { const w = addWord(JSON.parse(e.data), true); if (w) { flush(w); if (w.featured) guard(w); } });
+  es.addEventListener('names:batch', (e) => { JSON.parse(e.data).forEach((n, i) => addWord(n, true, i * 90)); flush(null); });
+  es.addEventListener('name:updated', (e) => {
+    const w = words.get(JSON.parse(e.data).id);
+    if (w) { setPresident(w); w.pending = true; redraw(); guard(w); kick(); }
+  });
+  es.addEventListener('name:deleted', (e) => {
+    const w = words.get(JSON.parse(e.data).id);
+    if (!w) return;
+    words.delete(w.id); if (w.slot >= 0) slotUsed[w.slot] = false; if (w === president) president = null;
+    redraw();
+  });
+  es.addEventListener('name:reset', () => { clearAll(); leaveShow(); });
+  es.addEventListener('scene:change', (e) => applyScene(JSON.parse(e.data), false));
+}
+
+fetch('/api/qr').then((r) => r.json()).then((d) => {
+  $('qr').src = d.qr; $('qr').hidden = false; $('join-url').textContent = d.url.replace(/^https?:\/\//, '');
+}).catch(() => {});
+
+let resizeTimer = 0;
+addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(relayout, 150); });
+relayout();
+connect();
 </script>
 </body>
 </html>
