@@ -20,8 +20,8 @@
     W = innerWidth; H = innerHeight;
     c.width = W * dpr; c.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.max(26, Math.min(80, Math.round((W * H) / 24000)));
-    const reach = Math.max(110, Math.min(190, W * 0.1));
+    const n = Math.max(26, Math.min(90, Math.round((W * H) / 20000)));
+    const reach = Math.max(130, Math.min(220, W * 0.115));
     reach2 = reach * reach;
     nodes = Array.from({ length: n }, () => ({
       x: Math.random() * W, y: Math.random() * H,
@@ -40,16 +40,16 @@
         if (d2 < reach2) buckets[Math.min(3, Math.floor((1 - d2 / reach2) * 4))].push(a.x, a.y, b.x, b.y);
       }
     }
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.2;
     buckets.forEach((seg, k) => {
       if (!seg.length) return;
-      ctx.strokeStyle = `rgba(${LINE},${0.04 + k * 0.035})`;
+      ctx.strokeStyle = `rgba(${LINE},${0.12 + k * 0.08})`;
       ctx.beginPath();
       for (let i = 0; i < seg.length; i += 4) { ctx.moveTo(seg[i], seg[i + 1]); ctx.lineTo(seg[i + 2], seg[i + 3]); }
       ctx.stroke();
     });
-    ctx.fillStyle = `rgba(${DOT},.5)`;
-    for (const n of nodes) ctx.fillRect(n.x - 1.5, n.y - 1.5, 3, 3);
+    ctx.fillStyle = `rgba(${DOT},.85)`;
+    for (const n of nodes) ctx.fillRect(n.x - 1.75, n.y - 1.75, 3.5, 3.5);
   }
 
   function tick(now) {
